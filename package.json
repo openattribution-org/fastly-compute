@@ -1,0 +1,18 @@
+{
+  "name": "@openattribution/fastly-compute",
+  "private": true,
+  "type": "module",
+  "description": "Fastly Compute service that detects AI bot access and reports content_retrieved events to OpenAttribution",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "js-compute-runtime ./src/index.js ./bin/main.wasm",
+    "serve": "fastly compute serve",
+    "deploy": "fastly compute publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@fastly/cli": "^11.0.0",
+    "@fastly/js-compute": "^3.33.0",
+    "typescript": "^5.7.0"
+  }
+}

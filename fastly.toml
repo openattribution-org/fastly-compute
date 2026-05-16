@@ -1,0 +1,42 @@
+# Fastly Compute service manifest.
+# https://developer.fastly.com/reference/compute/fastly-toml/
+#
+# Before `fastly compute publish`, point the `origin` backend at your site and
+# create the `oa_secrets` secret store entry (see README). The values below are
+# for `fastly compute serve` (local) only.
+
+authors = ["hello@openattribution.org"]
+description = "Detects AI bot access to a publisher's site and reports content_retrieved events to OpenAttribution."
+language = "javascript"
+manifest_version = 3
+name = "oa-telemetry"
+
+[scripts]
+  build = "js-compute-runtime ./src/index.js ./bin/main.wasm"
+
+[local_server]
+
+  [local_server.backends]
+    [local_server.backends.origin]
+      # The site this service sits in front of. Replace for local testing.
+      url = "https://example.com"
+      override_host = "example.com"
+    [local_server.backends.oa_telemetry]
+      url = "https://telemetry.openattribution.org"
+
+  [local_server.config_stores]
+    [local_server.config_stores.oa_config]
+      format = "inline-toml"
+      [local_server.config_stores.oa_config.contents]
+        telemetry_path = "https://telemetry.openattribution.org/events"
+        # Set this only if you run Fastly Bot Management and it stamps an
+        # AI-CRAWLER / AI-FETCHER / AI-SEARCH signal onto requests:
+        # verified_bot_header = "X-Fastly-Bot-Category"
+
+  [local_server.secret_stores]
+    [[local_server.secret_stores.oa_secrets]]
+      key = "api_key"
+      # Dev-only placeholder. The real key (a content-owner oat_pub_… key with
+      # telemetry:write scope for the domain) lives in the production secret
+      # store, never in this file.
+      data = "oat_pub_local_dev_only"
