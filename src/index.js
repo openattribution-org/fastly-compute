@@ -8,15 +8,22 @@ import { getGeolocationForIpAddress } from "fastly:geolocation";
 //   - "oa_telemetry"  → telemetry.openattribution.org
 const TELEMETRY_BACKEND = "oa_telemetry";
 
-// Static resources never carry attribution signal — skip them entirely.
-const STATIC_EXT =
-  /\.(css|js|mjs|jpg|jpeg|png|gif|svg|ico|woff2?|ttf|eot|map|webp|avif|mp4|webm|m4a|mp3|pdf|zip|wasm|txt|xml)$/i;
+// Static page resources never carry attribution signal — skip them entirely.
+// Kept in parity with cloudflare-worker. Deliberately narrow: PDFs, text, XML,
+// and audio are content AI bots retrieve, so they must reach classify().
+const STATIC_EXT = /\.(css|js|jpg|jpeg|png|gif|svg|ico|woff2?|ttf|eot|map|webp|avif|mp4|webm)$/i;
 
 // Known AI bot user agents. This is the universally-available detection tier:
 // it works on any Fastly service. If you also run Fastly's Bot Management
 // product, set `verified_bot_header` in the `oa_config` config store to the
 // request header it stamps (e.g. an AI-CRAWLER / AI-FETCHER signal) and that
 // classification is trusted in preference to UA matching — see classify().
+//
+// SECURITY: only set `verified_bot_header` when a fronting Fastly service
+// stamps that header itself AND unsets any client-supplied copy first. This
+// service cannot tell who set the header; if clients can reach it directly
+// with `verified_bot_header` configured, anyone can send the header and be
+// reported as a verified bot.
 //
 // Not catchable via UA: OpenAI Operator (disguises as Chrome), xAI Grok (fake
 // Safari UA), DeepSeek (sometimes crawls unidentified). Google AI training
@@ -44,19 +51,29 @@ const AI_BOT_PATTERNS = [
   { pattern: /omgili/i, name: "omgili", category: "training" },
   { pattern: /ImagesiftBot/i, name: "ImagesiftBot", category: "training" },
   { pattern: /FirecrawlAgent/i, name: "FirecrawlAgent", category: "training" },
+  { pattern: /xAI-Bot/i, name: "xAI-Bot", category: "training" },
+  { pattern: /Google-CloudVertexBot/i, name: "Google-CloudVertexBot", category: "training" },
+  { pattern: /HuggingFace-Bot/i, name: "HuggingFace-Bot", category: "training" },
+  { pattern: /Brightbot/i, name: "Brightbot", category: "training" },
+  { pattern: /Webzio-Extended/i, name: "Webzio-Extended", category: "training" },
+  { pattern: /TerraCotta/i, name: "TerraCotta", category: "training" },
 
   // Inference fetchers (user-triggered, real-time)
   { pattern: /ChatGPT-User/i, name: "ChatGPT-User", category: "inference" },
+  { pattern: /ChatGPT-Browser/i, name: "ChatGPT-Browser", category: "inference" },
   { pattern: /Claude-User/i, name: "Claude-User", category: "inference" },
   { pattern: /Perplexity-User/i, name: "Perplexity-User", category: "inference" },
   { pattern: /MistralAI-User/i, name: "MistralAI-User", category: "inference" },
   { pattern: /Amzn-User/i, name: "Amzn-User", category: "inference" },
   { pattern: /meta-externalfetcher/i, name: "meta-externalfetcher", category: "inference" },
   { pattern: /Google-Agent/i, name: "Google-Agent", category: "inference" },
+  { pattern: /GoogleAgent-Mariner/i, name: "GoogleAgent-Mariner", category: "inference" },
   { pattern: /Gemini-Deep-Research/i, name: "Gemini-Deep-Research", category: "inference" },
   { pattern: /Google-NotebookLM/i, name: "Google-NotebookLM", category: "inference" },
   { pattern: /DuckAssistBot/i, name: "DuckAssistBot", category: "inference" },
   { pattern: /PhindBot/i, name: "PhindBot", category: "inference" },
+  { pattern: /Cohere-Command/i, name: "Cohere-Command", category: "inference" },
+  { pattern: /Devin\/[\d.]+/i, name: "Devin", category: "inference" },
 
   // AI search indexers
   { pattern: /OAI-SearchBot/i, name: "OAI-SearchBot", category: "search" },
@@ -68,6 +85,7 @@ const AI_BOT_PATTERNS = [
   { pattern: /AzureAI-SearchBot/i, name: "AzureAI-SearchBot", category: "search" },
   { pattern: /meta-webindexer/i, name: "meta-webindexer", category: "search" },
   { pattern: /ExaBot/i, name: "ExaBot", category: "search" },
+  { pattern: /Andibot/i, name: "Andibot", category: "search" },
 ];
 
 // Fastly Bot Management AI signals → OA bot_category, when a verified-bot
@@ -116,6 +134,8 @@ function classify(req) {
   const uaMatch = AI_BOT_PATTERNS.find((bot) => bot.pattern.test(ua)) || null;
 
   // Tier 1: a bot-management classification header, if this service has one.
+  // Trustworthy only when the fronting service strips the client-supplied
+  // copy before stamping its own — see the SECURITY note above.
   const verifiedHeader = config("verified_bot_header");
   if (verifiedHeader) {
     const signal = (req.headers.get(verifiedHeader) || "").toUpperCase();

@@ -11,7 +11,9 @@ It sits in front of your origin, passes every request straight through (telemetr
 Two tiers, in order:
 
 1. **Bot Management signal** (optional) — if you run [Fastly Bot Management](https://www.fastly.com/products/bot-management), set `verified_bot_header` in the `oa_config` config store to the request header it stamps with an `AI-CRAWLER` / `AI-FETCHER` / `AI-SEARCH` signal. That classification is trusted first.
-2. **User-agent matching** — matches against ~40 known AI bot UA patterns. Works on any Fastly service with no extra products.
+
+   **Only set `verified_bot_header` when a fronting Fastly service stamps the header itself and unsets any client-supplied copy first.** This service cannot tell who set the header — if clients can reach it directly with `verified_bot_header` configured, anyone can send the header and be reported as a verified bot.
+2. **User-agent matching** — matches against ~50 known AI bot UA patterns. Works on any Fastly service with no extra products.
 
 Some bots aren't catchable by UA alone (OpenAI Operator disguises as Chrome, xAI Grok uses a fake Safari UA, Google AI training uses the standard Googlebot UA). Bot Management is the only way to catch those reliably.
 
@@ -44,7 +46,7 @@ The service reports events about **your own** site, so it authenticates with a c
 | `oa_telemetry` | backend | `telemetry.openattribution.org` (TLS, port 443) |
 | `oa_secrets` / `api_key` | secret store | Content-owner key (`oat_pub_…`), `telemetry:write` scope |
 | `oa_config` / `telemetry_path` | config store | Telemetry endpoint URL (default `https://telemetry.openattribution.org/events`) |
-| `oa_config` / `verified_bot_header` | config store | Optional — request header carrying a Fastly Bot Management AI signal |
+| `oa_config` / `verified_bot_header` | config store | Optional — request header carrying a Fastly Bot Management AI signal. Set only behind a fronting service that strips the client-supplied copy (see Detection) |
 
 ## What data is sent
 

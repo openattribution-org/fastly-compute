@@ -18,8 +18,8 @@ JavaScript (no build-time transpile beyond the Compute toolchain), `@fastly/js-c
 
 Single-file service (`src/index.js`). Skips static resources, fetches from the `origin` backend immediately, then classifies in the background via `event.waitUntil`:
 
-1. **Bot Management signal** (optional) — if `oa_config.verified_bot_header` is set, trust an `AI-CRAWLER` / `AI-FETCHER` / `AI-SEARCH` header from Fastly Bot Management.
-2. **User-agent matching** — ~40 known AI bot UA patterns. Always available.
+1. **Bot Management signal** (optional) — if `oa_config.verified_bot_header` is set, trust an `AI-CRAWLER` / `AI-FETCHER` / `AI-SEARCH` header from Fastly Bot Management. Only safe when a fronting Fastly service stamps the header and unsets any client-supplied copy first; never configure it on a service clients reach directly.
+2. **User-agent matching** — ~50 known AI bot UA patterns. Always available.
 
 If classified, POSTs a `content_retrieved` event to `oa_config.telemetry_path` via the `oa_telemetry` backend, authenticated with `oa_secrets.api_key`. Telemetry failures are swallowed — never surfaced to the publisher's visitors. Bot categories: `training`, `inference`, `search`.
 
