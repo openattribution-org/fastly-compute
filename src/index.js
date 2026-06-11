@@ -99,6 +99,32 @@ const SIGNAL_MAP = {
 
 /** @typedef {{ name: string | null, category: "training" | "inference" | "search", verified: boolean, detection: "bot_management" | "user_agent" }} Classification */
 
+// Geolocation can return placeholder codes that are not ISO 3166-1 alpha-2
+// (e.g. "**" for reserved ranges; Cloudflare's equivalents are "T1" and "XX").
+// The telemetry schema requires ^[A-Z]{2}$, so only emit a real code.
+// Kept in parity with cloudflare-worker.
+/**
+ * @param {unknown} value
+ * @returns {string | undefined}
+ */
+function isoCountry(value) {
+  if (typeof value !== "string" || !/^[A-Z]{2}$/.test(value)) return undefined;
+  if (value === "T1" || value === "XX") return undefined;
+  return value;
+}
+
+// Content-Telemetry-ID correlates multi-observer events, so only forward it
+// when it is a well-formed UUID; otherwise treat it as absent.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * @param {string | null} value
+ * @returns {string | undefined}
+ */
+function telemetryId(value) {
+  return value && UUID_PATTERN.test(value) ? value : undefined;
+}
+
 addEventListener("fetch", (event) => event.respondWith(handleRequest(event)));
 
 /**
@@ -186,6 +212,8 @@ async function report(event, req, resp, match) {
     const contentLength = resp.headers.get("content-length");
 
     const userAgent = req.headers.get("user-agent");
+    const country = isoCountry(geo && geo.country_code);
+    const contentTelemetryId = telemetryId(req.headers.get("Content-Telemetry-ID"));
     const payload = {
       schema_version: "0.1",
       events: [
@@ -195,9 +223,7 @@ async function report(event, req, resp, match) {
           timestamp: new Date().toISOString(),
           content_url: req.url,
           source_role: "edge",
-          ...(req.headers.get("Content-Telemetry-ID")
-            ? { content_telemetry_id: req.headers.get("Content-Telemetry-ID") }
-            : {}),
+          ...(contentTelemetryId ? { content_telemetry_id: contentTelemetryId } : {}),
           data: {
             ...(userAgent ? { user_agent: userAgent } : {}),
             ...(match.name ? { bot_name: match.name } : {}),
@@ -209,7 +235,7 @@ async function report(event, req, resp, match) {
             ...(cacheStatus ? { cache_status: cacheStatus.toLowerCase() } : {}),
             ...(geo && geo.as_number ? { asn: geo.as_number } : {}),
             ...(geo && geo.as_name ? { asn_org: geo.as_name } : {}),
-            ...(geo && geo.country_code ? { country: geo.country_code } : {}),
+            ...(country ? { country } : {}),
             ...(event.client.tlsJA3MD5 ? { ja3: event.client.tlsJA3MD5 } : {}),
           },
         },
