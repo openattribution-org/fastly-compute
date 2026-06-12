@@ -215,6 +215,7 @@ async function report(event, req, resp, match) {
     const country = isoCountry(geo && geo.country_code);
     const contentTelemetryId = telemetryId(req.headers.get("Content-Telemetry-ID"));
     const payload = {
+      document_type: "event_batch",
       schema_version: "0.1",
       events: [
         {
@@ -236,7 +237,7 @@ async function report(event, req, resp, match) {
             ...(geo && geo.as_number ? { asn: geo.as_number } : {}),
             ...(geo && geo.as_name ? { asn_org: geo.as_name } : {}),
             ...(country ? { country } : {}),
-            ...(event.client.tlsJA3MD5 ? { ja3: event.client.tlsJA3MD5 } : {}),
+            ...(event.client.tlsJA4 ? { ja4: event.client.tlsJA4 } : {}),
           },
         },
       ],

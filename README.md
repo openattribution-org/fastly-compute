@@ -55,7 +55,7 @@ When an AI bot is detected, one `content_retrieved` event containing:
 - **Request:** URL, `User-Agent`, `Content-Telemetry-ID` (if present)
 - **Classification:** bot category (`training` / `inference` / `search`), whether verified, detection method
 - **Response:** HTTP status, response size (`Content-Length`), cache status (if exposed via `X-Cache`)
-- **Network:** ASN, ASN organisation, country code, JA3 TLS fingerprint
+- **Network:** ASN, ASN organisation, country code, JA4 TLS fingerprint
 
 No visitor IP addresses, cookies, or request bodies are sent. Static resources (CSS, JS, images, fonts, …) are skipped entirely.
 
